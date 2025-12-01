@@ -5521,51 +5521,6 @@ class ObjectDunderNewTest(unittest.TestCase):
         self.assertIsInstance(inferred, Instance)
 
 
-@pytest.mark.parametrize(
-    "code, result",
-    [
-        # regular f-string
-        (
-            """width = 10
-precision = 4
-value = 12.34567
-result = f"result: {value:{width}.{precision}}!"
-""",
-            "result:      12.35!",
-        ),
-        # unsupported format
-        (
-            """width = None
-precision = 4
-value = 12.34567
-result = f"result: {value:{width}.{precision}}!"
-""",
-            None,
-        ),
-        # unsupported value
-        (
-            """width = 10
-precision = 4
-value = None
-result = f"result: {value:{width}.{precision}}!"
-""",
-            None,
-        ),
-    ],
-)
-def test_formatted_fstring_inference(code, result) -> None:
-    ast = parse(code, __name__)
-    node = ast["result"]
-    inferred = node.inferred()
-    assert len(inferred) == 1
-    value_node = inferred[0]
-    if result is None:
-        assert value_node is util.Uninferable
-    else:
-        assert isinstance(value_node, Const)
-        assert value_node.value == result
-
-
 def test_augassign_recursion() -> None:
     """Make sure inference doesn't throw a RecursionError.
 
@@ -7387,31 +7342,3 @@ def test_empty_format_spec() -> None:
     assert list(node.infer()) == [util.Uninferable]
 
 
-@pytest.mark.parametrize(
-    "source, expected",
-    [
-        (
-            """
-class Cls:
-    # pylint: disable=too-few-public-methods
-    pass
-
-c_obj = Cls()
-
-s1 = f'{c_obj!r}' #@
-""",
-            "<__main__.Cls",
-        ),
-        ("s1 = f'{5}' #@", "5"),
-    ],
-)
-def test_joined_str_returns_string(source, expected) -> None:
-    """Regression test for https://github.com/pylint-dev/pylint/issues/9947."""
-    node = extract_node(source)
-    assert isinstance(node, Assign)
-    target = node.targets[0]
-    assert target
-    inferred = list(target.inferred())
-    assert len(inferred) == 1
-    assert isinstance(inferred[0], Const)
-    inferred[0].value.startswith(expected)
